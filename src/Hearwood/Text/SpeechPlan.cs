@@ -57,13 +57,15 @@ public static partial class SpeechPlan
                 for (int p = 0; p < parts.Count; p++)
                 {
                     var spans = new List<WordSpan>(shares[p].Count);
+                    string? previous = null;
                     foreach (var word in shares[p])
                     {
                         int at = text.IndexOf(word, cursor, StringComparison.Ordinal);
                         if (at < 0)
                             at = cursor; // cannot happen: every word is a verbatim slice of the text, in order
-                        spans.Add(new WordSpan(at, word.Length, Weight(word)));
+                        spans.Add(new WordSpan(at, word.Length, Weight(word, previous)));
                         cursor = at + word.Length;
+                        previous = word;
                     }
 
                     bool last = p == parts.Count - 1;
@@ -206,7 +208,8 @@ public static partial class SpeechPlan
         return words[^1];
     }
 
-    public static int Weight(string word)
+    /// <param name="previous">The word before, in the same piece: a unit after a number is weighed by its spoken words.</param>
+    public static int Weight(string word, string? previous = null)
     {
         int weight = WordWeight;
         foreach (char c in word)
@@ -220,7 +223,25 @@ public static partial class SpeechPlan
             else if (c == '%') // spoken as a word of its own (WithPercentSpoken)
                 weight += Percent.Length + (word.Length > 1 ? WordWeight : 0);
         }
-        return weight;
+        return weight + UnitWeight(word, previous);
+    }
+
+    /// <summary>
+    /// What a unit in <paramref name="word"/> adds when it is said as words (<see cref="Units"/>): "km/h" after "100"
+    /// is "kilometers per hour", three words and 17 letters for its three.
+    /// </summary>
+    private static int UnitWeight(string word, string? previous)
+    {
+        var text = previous is null ? word : previous + " " + word;
+        int from = text.Length - word.Length;
+        int extra = 0;
+        foreach (var (at, written, spoken) in Units.Readings(text))
+        {
+            if (at < from)
+                continue;
+            extra += spoken.Count(char.IsLetter) - written.Count(char.IsLetter) + WordWeight * spoken.Count(c => c == ' ');
+        }
+        return extra;
     }
 
     private const string Percent = "percent";

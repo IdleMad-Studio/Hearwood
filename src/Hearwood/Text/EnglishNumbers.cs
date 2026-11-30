@@ -143,6 +143,9 @@ public static partial class EnglishNumbers
         return Plural(Integer(digits));
     }
 
+    /// <summary>Digits counted, never read as a year: "1850" is "one thousand eight hundred fifty".</summary>
+    public static string Counted(string digits) => Integer(digits);
+
     /// <summary>Digits (with optional thousands commas) as one number; leading zeros or too many digits are read one by one.</summary>
     static string Integer(string digits)
     {

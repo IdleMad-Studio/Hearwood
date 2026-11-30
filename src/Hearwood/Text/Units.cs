@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Hearwood.Text;
 
 /// <summary>
-/// Units after a number written out as words ("3.5kW" is "3.5 kilowatts", "100 km/h" is "100 kilometres per hour"),
+/// Units after a number written out as words ("3.5kW" is "3.5 kilowatts", "100 km/h" is "100 kilometers per hour"),
 /// for <see cref="EnglishNumbers.Spell"/> to read the number. ptts reads a unit symbol letter by letter and badly: "kW"
 /// garbled or cut off by the model's end of speech, "500 ms" as "miss", "50g" as "50 degrees", and a decimal glued to
 /// letters as two numbers with a pause of over a second.
@@ -18,9 +18,18 @@ namespace Hearwood.Text;
 /// </para>
 /// <para>
 /// Not read: a number inside a code or name ("P-40N", "E3-1220L", "TTS-12Hz", "pocket/100m"), and a unit followed by a
-/// hyphen ("5W-30", "6 ft-diameter"), a digit or "²" ("m2", "km²"), or a "/" before anything but a listed unit ("km/x").
-/// A unit is singular after exactly 1, after "a" or "an" ("a 60 kW system" is "a 60 kilowatt system") and after
-/// "per"; plural otherwise. Australian spelling, as in the rest of the app.
+/// hyphen ("5W-30", "6 ft-diameter"), a digit or "²" ("m2", "km²"), a "/" before anything but a listed unit ("km/x"),
+/// or a dot or apostrophe joined to a letter ("100MB.zip", "5 kg's"). A decimal glued to a unit that is not read for
+/// one of these reasons is still spaced from it ("2.5mm-3.5mm"), as is any listed unit.
+/// </para>
+/// <para>
+/// A unit is singular after exactly 1, after the article "a" or "an" ("a 60 kW system" is "a 60 kilowatt system";
+/// "A" or "An" counts only where a sentence starts, so "Vitamin A 500 mg" stays plural) and after "per"; plural
+/// otherwise, also where it is used as an adjective without "a" ("the 60 kW system"). A four-digit number before a unit
+/// is counted rather than read as a year ("1850 kg" is "one thousand eight hundred fifty"), except before hours,
+/// where it is a 24-hour time ("1300 hrs" is "thirteen hundred hours"). The period of an abbreviated unit is dropped
+/// when the sentence goes on in lower case ("15 ft. tall"). Spelling is American, like the number words: the voice
+/// says "kilometres" and "kilometers" the same, and these words are never shown.
 /// </para>
 /// </summary>
 public static partial class Units
@@ -33,22 +42,22 @@ public static partial class Units
     /// <summary>Units read after any number, glued or after one space; the keys match case-sensitively.</summary>
     static readonly Dictionary<string, Unit> Words = new(StringComparer.Ordinal)
     {
-        ["km"] = Plain("kilometre"), ["KM"] = Plain("kilometre"), ["Km"] = Plain("kilometre"),
-        ["cm"] = Plain("centimetre"),
-        ["mm"] = Plain("millimetre"),
+        ["km"] = Plain("kilometer"), ["KM"] = Plain("kilometer"), ["Km"] = Plain("kilometer"),
+        ["cm"] = Plain("centimeter"),
+        ["mm"] = Plain("millimeter"),
         ["mi"] = Plain("mile"),
         ["ft"] = new("foot", "feet"),
         ["kg"] = Plain("kilogram"), ["KG"] = Plain("kilogram"), ["Kg"] = Plain("kilogram"),
         ["mg"] = Plain("milligram"),
         ["lb"] = Plain("pound"), ["lbs"] = Plain("pound"),
         ["oz"] = Plain("ounce"),
-        ["ml"] = Plain("millilitre"), ["mL"] = Plain("millilitre"),
+        ["ml"] = Plain("milliliter"), ["mL"] = Plain("milliliter"),
         ["ms"] = Plain("millisecond"),
         ["sec"] = Plain("second"), ["secs"] = Plain("second"),
         ["min"] = Plain("minute"), ["mins"] = Plain("minute"),
         ["hr"] = Plain("hour"), ["hrs"] = Plain("hour"),
         ["mph"] = new("mile per hour", "miles per hour"), ["MPH"] = new("mile per hour", "miles per hour"),
-        ["kph"] = new("kilometre per hour", "kilometres per hour"), ["KPH"] = new("kilometre per hour", "kilometres per hour"),
+        ["kph"] = new("kilometer per hour", "kilometers per hour"), ["KPH"] = new("kilometer per hour", "kilometers per hour"),
         ["rpm"] = Same("RPM"), ["RPM"] = Same("RPM"),
         ["psi"] = Same("PSI"), ["PSI"] = Same("PSI"),
         ["BTU"] = Plain("BTU"), ["Btu"] = Plain("BTU"),
@@ -87,24 +96,50 @@ public static partial class Units
     /// <summary>One-letter units, read only when glued to a decimal.</summary>
     static readonly Dictionary<string, Unit> DecimalWords = new(StringComparer.Ordinal)
     {
-        ["g"] = Plain("gram"), ["L"] = Plain("litre"), ["W"] = Plain("watt"), ["V"] = Plain("volt"),
+        ["g"] = Plain("gram"), ["L"] = Plain("liter"), ["W"] = Plain("watt"), ["V"] = Plain("volt"),
     };
 
     /// <summary>Letters only spaced from a decimal they are glued to, and not read: each is too often something else.</summary>
     static readonly string[] DecimalSpaced = ["m", "l", "A", "N", "J", "Pa", "VA", "kL"];
 
-    /// <summary>What may follow a "/" after a unit, in the singular: "km/h" is "kilometres per hour".</summary>
+    /// <summary>What may follow a "/" after a unit, in the singular: "km/h" is "kilometers per hour".</summary>
     static readonly Dictionary<string, string> PerWords = new(StringComparer.Ordinal)
     {
         ["h"] = "hour", ["hr"] = "hour", ["s"] = "second", ["sec"] = "second", ["min"] = "minute",
         ["day"] = "day", ["wk"] = "week", ["week"] = "week", ["yr"] = "year", ["year"] = "year",
-        ["kg"] = "kilogram", ["g"] = "gram", ["L"] = "litre", ["l"] = "litre", ["mL"] = "millilitre", ["ml"] = "millilitre",
-        ["dL"] = "decilitre", ["mol"] = "mole", ["m"] = "metre", ["km"] = "kilometre", ["cm"] = "centimetre",
+        ["kg"] = "kilogram", ["g"] = "gram", ["L"] = "liter", ["l"] = "liter", ["mL"] = "milliliter", ["ml"] = "milliliter",
+        ["dL"] = "deciliter", ["mol"] = "mole", ["m"] = "meter", ["km"] = "kilometer", ["cm"] = "centimeter",
     };
 
+    /// <summary>Units after which a four-digit number is a 24-hour time, read as one ("1300 hrs"), not counted.</summary>
+    static readonly HashSet<string> Hours = new(["hr", "hrs"], StringComparer.Ordinal);
+
     /// <summary>The text with each unit after a number written out; text without digits comes back unchanged.</summary>
-    public static string Expand(string text) =>
-        text.Any(char.IsAsciiDigit) ? Pattern.Replace(text, m => Say(m, text)) : text;
+    public static string Expand(string text)
+    {
+        if (!text.Any(char.IsAsciiDigit))
+            return text;
+        var read = Pattern.Replace(text, m => Say(m, text));
+        return DecimalGlued.Replace(read, "$1 $2");
+    }
+
+    /// <summary>
+    /// Each unit <see cref="Expand"/> reads in <paramref name="text"/>: where its symbol starts, the symbol as written
+    /// (with any "/" and the unit after it) and the words said for it. For timing a word by what is said.
+    /// </summary>
+    public static IEnumerable<(int At, string Written, string Spoken)> Readings(string text)
+    {
+        if (!text.Any(char.IsAsciiDigit))
+            yield break;
+        foreach (Match m in Pattern.Matches(text))
+        {
+            if (m.Groups["spaced"].Success)
+                continue;
+            int at = UnitStart(m);
+            int end = m.Groups["dot"].Success ? m.Groups["dot"].Index : m.Index + m.Length;
+            yield return (at, text[at..end], UnitWords(m, text));
+        }
+    }
 
     static string Say(Match m, string text)
     {
@@ -113,16 +148,42 @@ public static partial class Units
         if (g["spaced"].Success)
             return number + " " + m.Value[number.Length..];
 
-        var unit = g["unit"].Success ? Words[g["unit"].Value] : DecimalWords[g["dec"].Value];
-        bool one = g["num"].Value == "1" && !g["frac"].Success || AfterArticle(text, m.Index);
-        var spoken = number + " " + (one ? unit.One : unit.Many);
-        return g["per"].Success ? spoken + " per " + PerWords[g["per"].Value] : spoken;
+        var unit = g["unit"].Success ? g["unit"].Value : g["dec"].Value;
+        return Number(m, text, unit) + " " + UnitWords(m, text);
     }
 
-    /// <summary>Whether the word just before <paramref name="at"/> is "a" or "an": "a 60 kW system" is attributive.</summary>
+    /// <summary>The words for the match's unit, with "per" and the unit after a "/".</summary>
+    static string UnitWords(Match m, string text)
+    {
+        var g = m.Groups;
+        var unit = g["unit"].Success ? Words[g["unit"].Value] : DecimalWords[g["dec"].Value];
+        bool one = g["num"].Value == "1" && !g["frac"].Success || AfterArticle(text, m.Index);
+        var words = one ? unit.One : unit.Many;
+        return g["per"].Success ? words + " per " + PerWords[g["per"].Value] : words;
+    }
+
+    static int UnitStart(Match m) => m.Groups["unit"].Success ? m.Groups["unit"].Index : m.Groups["dec"].Index;
+
+    /// <summary>
+    /// The number as written, or counted when it would otherwise be read as a year: "1850 kg" is a weight. Not
+    /// before hours ("1300 hrs" is a time), nor at the end of a range ("1914-1918 km"), which is read as a range.
+    /// </summary>
+    static string Number(Match m, string text, string unit)
+    {
+        var g = m.Groups;
+        string num = g["num"].Value;
+        bool yearLike = !g["frac"].Success && num.Length == 4 && int.Parse(num) is >= 1100 and <= 1999;
+        bool rangeEnd = m.Index >= 2 && text[m.Index - 1] is '-' or '–' && char.IsAsciiDigit(text[m.Index - 2]);
+        return yearLike && !rangeEnd && !Hours.Contains(unit) ? EnglishNumbers.Counted(num) : num + g["frac"].Value;
+    }
+
+    /// <summary>
+    /// Whether the word just before <paramref name="at"/> is the article "a" or "an": "a 60 kW system" is attributive.
+    /// "A" or "An" counts only at the start of a sentence or quote or after a colon, not as a label ("Vitamin A 500 mg").
+    /// </summary>
     static bool AfterArticle(string text, int at) => ArticleBefore().IsMatch(text.AsSpan(0, at));
 
-    [GeneratedRegex(@"(?<![\p{L}\p{N}_])(?i:an?)\s+$")]
+    [GeneratedRegex(@"(?:(?<![\p{L}\p{N}_])an?|(?:^|(?<=[.!?…:][""”’)\]]*\s+)|(?<=[""“‘(\[]))An?)\s+$")]
     private static partial Regex ArticleBefore();
 
     static string Alternation(IEnumerable<string> keys) =>
@@ -131,15 +192,26 @@ public static partial class Units
     // A number not inside another number, a code or a path: not after a letter, digit, ".", ",", ":", "/", "#" or money
     // sign, nor after a word joined to it by a hyphen ("P-40N", "E3-1220L"); a range's second number ("5-10kg") is
     // fine. Then a listed unit, glued or after one space; or, glued to a decimal only, a one-letter unit or a letter that
-    // is only spaced. A "/" may follow only with a listed unit after it. Nothing may follow that continues the word:
-    // a letter, digit (also "²"), "/" or hyphen.
+    // is only spaced. A "/" may follow only with a listed unit after it, and the period of an abbreviation is taken
+    // (to be dropped) when a lower-case word or a number follows. Nothing may follow that continues the word: a letter,
+    // digit (also "²"), "/", hyphen, or a dot or apostrophe before a letter.
     static readonly string PatternText =
         @"(?<![\p{L}\p{N}_.,:/#$£€¥]|\p{L}[\p{L}\p{N}]*[-–])"
         + @"(?<num>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)(?<frac>\.[0-9]+)?"
         + @"(?:[   ]?(?<unit>" + Alternation(Words.Keys) + @")"
         + @"|(?(frac)(?:(?<dec>" + Alternation(DecimalWords.Keys) + @")|(?<spaced>" + Alternation(DecimalSpaced) + @"))|(?!)))"
         + @"(?:/(?<per>" + Alternation(PerWords.Keys) + @"))?"
-        + @"(?![\p{L}\p{N}_/]|[-–])";
+        + @"(?<dot>\.(?=\s+[\p{Ll}\p{N}]))?"
+        + @"(?![\p{L}\p{N}_/]|[-–]|[.'’]\p{L})";
 
     static readonly Regex Pattern = new(PatternText, RegexOptions.Compiled);
+
+    /// <summary>
+    /// A decimal still glued to any listed unit after <see cref="Pattern"/>, because something after the unit stopped
+    /// it being read ("2.5mm-3.5mm", "2.5GB/month"): spaced, so ptts reads the decimal without its long pause.
+    /// </summary>
+    static readonly Regex DecimalGlued = new(
+        @"(?<![\p{L}\p{N}_.$£€¥])([0-9]+\.[0-9]+)("
+        + Alternation(Words.Keys.Concat(DecimalWords.Keys).Concat(DecimalSpaced)) + @")(?![\p{L}\p{N}])",
+        RegexOptions.Compiled);
 }
