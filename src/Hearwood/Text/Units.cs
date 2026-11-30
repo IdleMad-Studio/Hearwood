@@ -166,16 +166,22 @@ public static partial class Units
 
     /// <summary>
     /// The number as written, or counted when it would otherwise be read as a year: "1850 kg" is a weight. Not
-    /// before hours ("1300 hrs" is a time), nor at the end of a range ("1914-1918 km"), which is read as a range.
+    /// before hours ("1300 hrs" is a time), nor after a sign or dash, which <see cref="EnglishNumbers.Spell"/> needs
+    /// to see before the digits: it reads "-1300" as "minus" and counts it, and "1200-1850" or "1200 – 1850" as a range.
     /// </summary>
     static string Number(Match m, string text, string unit)
     {
         var g = m.Groups;
         string num = g["num"].Value;
         bool yearLike = !g["frac"].Success && num.Length == 4 && int.Parse(num) is >= 1100 and <= 1999;
-        bool rangeEnd = m.Index >= 2 && text[m.Index - 1] is '-' or '–' && char.IsAsciiDigit(text[m.Index - 2]);
-        return yearLike && !rangeEnd && !Hours.Contains(unit) ? EnglishNumbers.Counted(num) : num + g["frac"].Value;
+        return yearLike && !Hours.Contains(unit) && !SignBefore().IsMatch(text.AsSpan(0, m.Index))
+            ? EnglishNumbers.Counted(num)
+            : num + g["frac"].Value;
     }
+
+    /// <summary>A minus, dash or plus just before the number, with one space between at most.</summary>
+    [GeneratedRegex(@"[-−–+][   ]?$")]
+    private static partial Regex SignBefore();
 
     /// <summary>
     /// Whether the word just before <paramref name="at"/> is the article "a" or "an": "a 60 kW system" is attributive.
@@ -193,7 +199,8 @@ public static partial class Units
     // sign, nor after a word joined to it by a hyphen ("P-40N", "E3-1220L"); a range's second number ("5-10kg") is
     // fine. Then a listed unit, glued or after one space; or, glued to a decimal only, a one-letter unit or a letter that
     // is only spaced. A "/" may follow only with a listed unit after it, and the period of an abbreviation is taken
-    // (to be dropped) when a lower-case word or a number follows. Nothing may follow that continues the word: a letter,
+    // (to be dropped) when a lower-case word follows; before anything else in the same piece it is a sentence end
+    // the splitter missed ("500 ms. 20 more"), so it stays. Nothing may follow that continues the word: a letter,
     // digit (also "²"), "/", hyphen, or a dot or apostrophe before a letter.
     static readonly string PatternText =
         @"(?<![\p{L}\p{N}_.,:/#$£€¥]|\p{L}[\p{L}\p{N}]*[-–])"
@@ -201,7 +208,7 @@ public static partial class Units
         + @"(?:[   ]?(?<unit>" + Alternation(Words.Keys) + @")"
         + @"|(?(frac)(?:(?<dec>" + Alternation(DecimalWords.Keys) + @")|(?<spaced>" + Alternation(DecimalSpaced) + @"))|(?!)))"
         + @"(?:/(?<per>" + Alternation(PerWords.Keys) + @"))?"
-        + @"(?<dot>\.(?=\s+[\p{Ll}\p{N}]))?"
+        + @"(?<dot>\.(?=\s+\p{Ll}))?"
         + @"(?![\p{L}\p{N}_/]|[-–]|[.'’]\p{L})";
 
     static readonly Regex Pattern = new(PatternText, RegexOptions.Compiled);

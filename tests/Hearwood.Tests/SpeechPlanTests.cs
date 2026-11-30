@@ -24,6 +24,9 @@ public class SpeechPlanTests
     [InlineData("I bought one. iPhones are dear.")]
     [InlineData("Mr. Harlow walked up the hill.")]
     [InlineData("The U.S.S. Merrimack had stopped.")]
+    [InlineData("In 2017 Ms. Jacobson visited.")]           // the title after a number
+    [InlineData("In 1928 J. B. S. Haldane wrote.")]         // initials after a number
+    [InlineData("It runs on 12 V. Then it stops.")]         // known limit: a spaced capital unit reads as an initial
     [InlineData("J. Smith came home.")]
     [InlineData("\"Dr. Quill is late.\"")]
     [InlineData("It cost 3.50 Dollars.")]
@@ -39,6 +42,12 @@ public class SpeechPlanTests
         Assert.True(SentenceRules.EndsSentence("end.", null));
         Assert.False(SentenceRules.EndsSentence("Chapter One", null));
     }
+
+    [Theory]
+    [InlineData("The delay is 500 ms. Then it retries.", "The delay is 500 ms.", "Then it retries.")]
+    [InlineData("It took 500 ms. 20 more failed.", "It took 500 ms.", "20 more failed.")]
+    public void Milliseconds_after_a_number_are_not_the_title_Ms(string text, string first, string second) =>
+        Assert.Equal([first, second], SpeechPlan.SplitSentences(text));
 
     [Fact]
     public void Sentences_split_at_their_ends() =>

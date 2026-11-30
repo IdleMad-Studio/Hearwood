@@ -54,8 +54,17 @@ public class UnitsTests
         Assert.Equal(spoken, EnglishNumbers.Spell(text));
 
     [Theory]
+    [InlineData("It is -1300 kJ/mol.", "It is minus one thousand three hundred kilojoules per mole.")]
+    [InlineData("It fell to −1500 km.", "It fell to minus one thousand five hundred kilometers.")]
+    [InlineData("It weighs 1200-1850 kg.", "It weighs twelve hundred to eighteen fifty kilograms.")]
+    [InlineData("It weighs 1200 – 1850 kg.", "It weighs twelve hundred to eighteen fifty kilograms.")]
+    public void A_sign_or_range_before_the_number_is_left_for_Spell_to_read(string text, string spoken) =>
+        Assert.Equal(spoken, EnglishNumbers.Spell(text));
+
+    [Theory]
     [InlineData("He is 15 ft. tall.", "He is fifteen feet tall.")]
     [InlineData("He is 6 ft. Tall men stoop.", "He is six feet. Tall men stoop.")]
+    [InlineData("It took 500 ms. 20 more failed.", "It took five hundred milliseconds. twenty more failed.")] // a stop the splitter missed
     public void An_abbreviations_period_is_dropped_when_the_sentence_goes_on(string text, string spoken) =>
         Assert.Equal(spoken, EnglishNumbers.Spell(text));
 
