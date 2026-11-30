@@ -26,7 +26,9 @@ namespace Hearwood.Text;
 /// the original keeps the mark;</item>
 /// <item>numbers otherwise joined by "-", "/" or ":" each on their own, the mark kept ("2024-05-01", "24/7", "16:9").</item>
 /// </list>
-/// A number glued to letters is left exactly as written ("MP3", "4K", "2.5kg", "12:30ish"); a number after a hyphen
+/// A decimal glued to a common unit gets a space before it ("3.5kW" is "three point five kW"): ptts reads it as two
+/// numbers with a long pause and no "point". Any other number glued to letters is left exactly as written ("MP3",
+/// "4K", "2kW", "1.5beta", "12:30ish"); a number after a hyphen
 /// ("COVID-19") is read. A "-" is a minus only at the start of a word ("it was -5"), so a dash after a number's
 /// bracket ("(3)-4") is kept as a mark.
 /// </summary>
@@ -65,8 +67,13 @@ public static partial class EnglishNumbers
     const string RangeEnd = @"(?:[0-9]{1,2}:[0-5][0-9](?![0-9])|[$£€¥]?(?:[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)(?:\.[0-9]+)?(?:" + PercentSign + "|°)?)";
 
     /// <summary>The text with every number it can read written out; text without digits comes back unchanged.</summary>
-    public static string Spell(string text) =>
-        text.Any(char.IsAsciiDigit) ? Number().Replace(text, m => Speak(m, text)) : text;
+    public static string Spell(string text)
+    {
+        if (!text.Any(char.IsAsciiDigit))
+            return text;
+        var spaced = DecimalUnit().Replace(text, "$1 $2");
+        return Number().Replace(spaced, m => Speak(m, spaced));
+    }
 
     static string Speak(Match m, string text)
     {
@@ -317,4 +324,17 @@ public static partial class EnglishNumbers
 
     [GeneratedRegex("[0-9]+")]
     private static partial Regex DigitGroups();
+
+    /// <summary>Units as written after a number; case matters ("mW" is not "MW").</summary>
+    const string Units =
+        "kbps|Mbps|Gbps|kcal|GWh|TWh|kWh|MWh|kW|MW|Wh|mW|W|kVA|VA|V|mA|mAh|A|Hz|kHz|MHz|GHz|THz|dB|kg|mg|g|lbs|lb|oz|km|cm|mm|m|mi|ft|"
+        + "ml|mL|kL|L|l|kB|KB|MB|GB|TB|KiB|MiB|GiB|ms|min|hrs|hr|mph|kph|rpm|psi|BTU|kJ|J|N|Pa|kPa";
+
+    /// <summary>
+    /// A plain decimal glued to one of <see cref="Units"/> ("3.5kW", "2.4GHz"), so a space can go before the unit. Not
+    /// after a letter, digit, "." or money sign ("v3.14", "1.2.3a", "$1.5M"); other letters ("2.0rc", "3.5th") and "s"
+    /// ("2.5s") stay as written. Ported from another project by the same author.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\p{L}\p{N}_.$£€¥])([0-9]+\.[0-9]+)(" + Units + @")(?![\p{L}\p{N}])")]
+    private static partial Regex DecimalUnit();
 }
