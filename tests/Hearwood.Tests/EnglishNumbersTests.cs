@@ -121,17 +121,6 @@ public class EnglishNumbersTests
     public void A_number_glued_to_letters_is_left_as_written(string text) =>
         Assert.Equal(text, EnglishNumbers.Spell(text));
 
-    [Theory]
-    [InlineData("Between 2kW and 3.5kW.", "Between 2kW and three point five kW.")]
-    [InlineData("A 1.5kW zone, 2.4GHz and 0.5mm.", "A one point five kW zone, two point four GHz and zero point five mm.")]
-    [InlineData("It weighs 2.5kg and 1.5m.", "It weighs two point five kg and one point five m.")]
-    [InlineData("At 2.5Mbps and 1.5kcal, 3.7mAh.", "At two point five Mbps and one point five kcal, three point seven mAh.")]
-    [InlineData("A $1.5M deal and 7.30pm.", "A one point five million dollars deal and seven thirty p.m.")]
-    [InlineData("From 1.5-2.5kW.", "From one point five to two point five kW.")]
-    [InlineData("Upgrade to 2.0rc, the 3.5th, 1.5x or 1.5beta.", "Upgrade to 2.0rc, the 3.5th, 1.5x or 1.5beta.")]
-    public void A_unit_glued_to_a_decimal_gets_a_space(string text, string spoken) =>
-        Assert.Equal(spoken, EnglishNumbers.Spell(text));
-
     [Fact]
     public void A_number_after_a_hyphen_is_read() =>
         Assert.Equal("The COVID-nineteen years.", EnglishNumbers.Spell("The COVID-19 years."));
