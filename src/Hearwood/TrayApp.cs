@@ -217,11 +217,23 @@ public sealed class TrayApp : ApplicationContext
         _tray.Text = "Hearwood";
     }
 
+    /// <summary>
+    /// The read hotkey. It runs as an async void handler, so an exception here would reach WinForms' unhandled
+    /// exception dialog; it is shown as a notification instead.
+    /// </summary>
     async Task SpeakSelectionAsync()
     {
-        var text = await SelectionGrabber.GrabAsync();
-        if (string.IsNullOrWhiteSpace(text)) { Notify("Nothing to read.", ToolTipIcon.Info); return; }
-        _window.SpeakInBox(text);
+        try
+        {
+            var text = await SelectionGrabber.GrabAsync();
+            if (string.IsNullOrWhiteSpace(text)) { Notify("Nothing to read.", ToolTipIcon.Info); return; }
+            _window.SpeakInBox(text);
+        }
+        catch (Exception)
+        {
+            Notify("Sorry, the selected text couldn't be read. Try again, or copy it and choose Speak clipboard from the tray menu.",
+                ToolTipIcon.Error);
+        }
     }
 
     void SpeakClipboard()
