@@ -21,7 +21,7 @@ public static class SelectionGrabber
         if (Native.GetClipboardSequenceNumber() != before)
         {
             selected = TryGetText();
-            if (previous != null) TrySetText(previous);
+            TrySetText(previous);
         }
 
         // Nothing selected: read whatever is on the clipboard.
@@ -38,8 +38,13 @@ public static class SelectionGrabber
         return null;
     }
 
-    static void TrySetText(string text)
+    /// <summary>
+    /// Puts <paramref name="text"/> on the clipboard. Null and empty text are skipped: an app can leave empty text
+    /// there, but <see cref="Clipboard.SetText(string)"/> throws on it.
+    /// </summary>
+    public static void TrySetText(string? text)
     {
+        if (string.IsNullOrEmpty(text)) return;
         for (int i = 0; i < 5; i++)
         {
             try { Clipboard.SetText(text); return; }
