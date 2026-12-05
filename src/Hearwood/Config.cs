@@ -36,6 +36,12 @@ public sealed class Config
     public bool StartWithWindows { get; set; }
 
     /// <summary>
+    /// Whether the read hotkey copies the selection with Ctrl+C in apps that don't give it through UI Automation,
+    /// replacing what was on the clipboard. On by default, and in configs saved before the option existed.
+    /// </summary>
+    public bool CopySelectionIfNeeded { get; set; } = true;
+
+    /// <summary>
     /// Each action's hotkey as text, keyed by action name: "Read": "Ctrl+Alt+S". Use <see cref="GetHotkey"/>, which
     /// gives the default for an entry that is missing or can't be read.
     /// </summary>

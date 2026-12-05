@@ -62,6 +62,18 @@ public sealed class TrayApp : ApplicationContext
         var startup = new ToolStripMenuItem("Start with Windows") { Checked = _cfg.StartWithWindows };
         startup.Click += async (_, _) => await SetStartWithWindowsAsync(startup);
         menu.Items.Add(startup);
+        var copySelection = new ToolStripMenuItem(CopySelectionLabel)
+        {
+            Checked = _cfg.CopySelectionIfNeeded,
+            ToolTipText = "When an app doesn't give Hearwood its selected text, the read hotkey presses Ctrl+C there. " +
+                "This replaces what was on your clipboard.",
+        };
+        copySelection.Click += (_, _) =>
+        {
+            _cfg.CopySelectionIfNeeded = copySelection.Checked = !copySelection.Checked;
+            TrySave();
+        };
+        menu.Items.Add(copySelection);
         var licences = new ToolStripMenuItem("Licences");
         foreach (var (label, file) in Licences.Files)
             licences.DropDownItems.Add(label, null, (_, _) => OpenLicence(file));
@@ -225,8 +237,14 @@ public sealed class TrayApp : ApplicationContext
     {
         try
         {
-            var text = await SelectionGrabber.GrabAsync();
-            if (string.IsNullOrWhiteSpace(text)) { Notify("Nothing to read.", ToolTipIcon.Info); return; }
+            var text = await SelectionGrabber.GrabAsync(_cfg.CopySelectionIfNeeded);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                Notify(_cfg.CopySelectionIfNeeded ? "Nothing to read." :
+                    $"No selected text was found. If this app has text selected, turn on {CopySelectionLabel} in the " +
+                    "tray menu, or copy the text and choose Speak clipboard.", ToolTipIcon.Info);
+                return;
+            }
             _window.SpeakInBox(text);
         }
         catch (Exception)
@@ -235,6 +253,9 @@ public sealed class TrayApp : ApplicationContext
                 ToolTipIcon.Error);
         }
     }
+
+    /// <summary>The tray item that turns on <see cref="Config.CopySelectionIfNeeded"/>.</summary>
+    const string CopySelectionLabel = "Copy selection if needed";
 
     void SpeakClipboard()
     {

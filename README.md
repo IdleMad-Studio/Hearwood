@@ -33,7 +33,7 @@ Hearwood lives in the notification area. Double-click the tray icon to open the 
 
 To use other keys, click **Change Hotkeys** in the window's footer or the tray menu, pick an action, and press the new combination. A hotkey needs Ctrl or Alt (Shift is optional) and one other key.
 
-To read the selection, Hearwood presses Ctrl+C in the app you're using and then restores what was on your clipboard. If nothing is selected, it reads whatever text is on the clipboard.
+To read the selection, Hearwood asks the app you're using for it through Windows' accessibility interface (UI Automation), which leaves your clipboard alone. In apps that don't offer it, Hearwood presses Ctrl+C, which **replaces what was on your clipboard** with the selected text; if nothing is selected, it reads whatever text is on the clipboard. To keep the hotkey away from your clipboard altogether, turn off **Copy selection if needed** in the tray menu; in those apps, copy the text yourself and choose Speak clipboard.
 
 In the window, type or paste text and press **Speak**. The same button pauses and resumes.
 

@@ -45,6 +45,14 @@ public class ConfigTests
     public void Text_size_steps_move_along_the_list_and_stop_at_its_ends(float from, int steps, float expected) =>
         Assert.Equal(expected, Config.StepTextSize(from, steps));
 
+    [Fact]
+    public void A_config_saved_before_the_copy_option_keeps_copying() =>
+        Assert.True(System.Text.Json.JsonSerializer.Deserialize<Config>("""{"Voice": "Laurel"}""")!.CopySelectionIfNeeded);
+
+    [Fact]
+    public void The_copy_option_can_be_turned_off() =>
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<Config>("""{"CopySelectionIfNeeded": false}""")!.CopySelectionIfNeeded);
+
     [Theory]
     [InlineData(0f, 10f)]
     [InlineData(15.5f, 16f)]
